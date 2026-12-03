@@ -5,12 +5,14 @@ import base64
 import urllib.request
 import urllib.parse
 from datetime import datetime
-from PySide6.QtCore import QUrl, QTimer, Qt, QStringListModel, QThread, Signal
+from PySide6.QtCore import QUrl, QTimer, Qt, QStringListModel, QThread, Signal, QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QTabBar, QStackedWidget, QPushButton, QLineEdit, QMenu,
-    QDialog, QLabel, QComboBox, QMessageBox, QCompleter
+    QDialog, QLabel, QComboBox, QMessageBox, QCompleter,
+    QListWidget, QListWidgetItem, QCheckBox, QSpinBox, QGroupBox,
+    QFormLayout, QDialogButtonBox, QFrame, QScrollArea
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineSettings
@@ -19,9 +21,12 @@ from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngin
 LOGO_FILE = "logo.png"
 DATA_FILE = "innet_data.json"
 BACKGROUND_FILE = "background.jpg"
-HOME_TMP_FILE = "_innet_home.html"   # временный файл главной
+HOME_TMP_FILE = "_innet_home.html"
 
 
+# =====================================================================
+# 1. ГЕНЕРАТОР СТИЛЕЙ И ТЕМ ОФОРМЛЕНИЯ
+# =====================================================================
 def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hover_col, accent_col):
     return f"""
     QMainWindow, QWidget#TopPanel {{
@@ -58,7 +63,7 @@ def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hove
     QPushButton::menu-indicator {{
         image: none;
     }}
-    QLineEdit, QComboBox {{
+    QLineEdit, QComboBox, QSpinBox {{
         background-color: {bg_input};
         color: {text_main};
         border: 1px solid {border_col};
@@ -66,7 +71,7 @@ def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hove
         padding: 6px 14px;
         font-size: 14px;
     }}
-    QLineEdit:focus, QComboBox:focus {{
+    QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{
         border: 1px solid {accent_col};
     }}
     QComboBox QAbstractItemView {{
@@ -90,6 +95,54 @@ def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hove
     QMenu::item:selected, QListView::item:selected {{
         background-color: {hover_col};
         color: {accent_col};
+    }}
+    QListWidget#SettingsNav {{
+        background-color: {bg_top};
+        color: {text_main};
+        border: none;
+        border-radius: 2px;
+        padding: 4px;
+        font-size: 14px;
+    }}
+    QListWidget#SettingsNav::item {{
+        padding: 10px 14px;
+        border-radius: 2px;
+        margin-bottom: 2px;
+    }}
+    QListWidget#SettingsNav::item:selected {{
+        background-color: {hover_col};
+        color: {accent_col};
+    }}
+    QGroupBox {{
+        border: 1px solid {border_col};
+        border-radius: 2px;
+        margin-top: 18px;
+        padding-top: 10px;
+        font-size: 13px;
+        color: {text_muted};
+    }}
+    QGroupBox::title {{
+        subcontrol-origin: margin;
+        left: 12px;
+        padding: 0 6px;
+        color: {text_muted};
+    }}
+    QLabel#SettingsTitle {{
+        font-size: 20px;
+        font-weight: 600;
+        color: {text_main};
+    }}
+    QLabel#SettingsHint {{
+        color: {text_muted};
+        font-size: 12px;
+    }}
+    QCheckBox {{
+        color: {text_main};
+        font-size: 14px;
+        spacing: 8px;
+    }}
+    QDialogButtonBox QPushButton {{
+        min-width: 90px;
     }}
     """
 
@@ -125,6 +178,9 @@ THEMES = {
 }
 
 
+# =====================================================================
+# 2. HTML ГЛАВНОЙ
+# =====================================================================
 HOME_HTML = """
 <!DOCTYPE html>
 <html lang="ru">
@@ -140,7 +196,6 @@ HOME_HTML = """
             color: {home_text};
             background-color: {home_bg};
         }
-
         .bg-layer {
             position: fixed;
             inset: 0;
@@ -156,7 +211,6 @@ HOME_HTML = """
             background: {bg_overlay};
             z-index: -1;
         }
-
         .brand {
             position: fixed;
             top: 28px;
@@ -178,7 +232,6 @@ HOME_HTML = """
             border-radius: 2px;
             object-fit: cover;
         }
-
         .center {
             display: flex;
             flex-direction: column;
@@ -187,9 +240,8 @@ HOME_HTML = """
             padding-top: 16vh;
             min-height: 100vh;
         }
-
         .clock {
-            font-size: 112px;
+            font-size: {clock_size}px;
             font-weight: 200;
             letter-spacing: -2px;
             line-height: 1;
@@ -205,7 +257,6 @@ HOME_HTML = """
             text-transform: capitalize;
             text-shadow: 0 1px 6px rgba(0,0,0,0.35);
         }
-
         .search-box {
             display: flex;
             width: 100%;
@@ -230,7 +281,6 @@ HOME_HTML = """
             color: {home_text};
             opacity: 0.4;
         }
-
         .tiles {
             margin-top: 48px;
             display: flex;
@@ -352,6 +402,9 @@ HOME_HTML = """
 """
 
 
+# =====================================================================
+# 3. ПОТОК ПОДСКАЗОК
+# =====================================================================
 class SuggestWorker(QThread):
     results_ready = Signal(list)
 
@@ -371,6 +424,310 @@ class SuggestWorker(QThread):
             self.results_ready.emit([])
 
 
+# =====================================================================
+# 4. ДИАЛОГ НАСТРОЕК (как в нормальных браузерах)
+# =====================================================================
+class SettingsDialog(QDialog):
+    """Настройки с боковым меню разделов: Общие, Внешний вид, Поиск, Конфиденциальность, О браузере."""
+
+    SECTIONS = [
+        ("general", "Общие"),
+        ("appearance", "Внешний вид"),
+        ("search", "Поиск"),
+        ("privacy", "Конфиденциальность"),
+        ("about", "О браузере"),
+    ]
+
+    def __init__(self, browser: "InNETBrowser", parent=None):
+        super().__init__(parent)
+        self.browser = browser
+        self.setWindowTitle("Настройки InNET")
+        self.resize(760, 520)
+        self.setStyleSheet(THEMES.get(browser.current_theme, THEMES["dark"])["qss"])
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        # --- Левое меню ---
+        self.nav = QListWidget()
+        self.nav.setObjectName("SettingsNav")
+        self.nav.setFixedWidth(200)
+        for key, label in self.SECTIONS:
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, key)
+            self.nav.addItem(item)
+        self.nav.currentRowChanged.connect(self._switch_section)
+        root.addWidget(self.nav)
+
+        # --- Правая часть: заголовок + стек страниц ---
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(24, 20, 24, 16)
+        right_layout.setSpacing(12)
+
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self._build_general())
+        self.stack.addWidget(self._build_appearance())
+        self.stack.addWidget(self._build_search())
+        self.stack.addWidget(self._build_privacy())
+        self.stack.addWidget(self._build_about())
+        right_layout.addWidget(self.stack, 1)
+
+        # --- Кнопки ---
+        buttons = QDialogButtonBox()
+        save_btn = buttons.addButton("Сохранить", QDialogButtonBox.AcceptRole)
+        cancel_btn = buttons.addButton("Отмена", QDialogButtonBox.RejectRole)
+        apply_btn = buttons.addButton("Применить", QDialogButtonBox.ApplyRole)
+        save_btn.clicked.connect(self._save_and_close)
+        cancel_btn.clicked.connect(self.reject)
+        apply_btn.clicked.connect(self._apply)
+        right_layout.addWidget(buttons)
+
+        root.addWidget(right, 1)
+
+        # Выбираем первый раздел
+        self.nav.setCurrentRow(0)
+
+    # ---------- Раздел «Общие» ----------
+    def _build_general(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        title = QLabel("Общие")
+        title.setObjectName("SettingsTitle")
+        layout.addWidget(title)
+
+        group = QGroupBox("Запуск")
+        form = QFormLayout(group)
+        form.setLabelAlignment(Qt.AlignLeft)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(10)
+
+        self.start_page_combo = QComboBox()
+        self.start_page_combo.addItem("Главная страница InNET", "home")
+        self.start_page_combo.addItem("Пустая страница", "blank")
+        idx = self.start_page_combo.findData(self.browser.settings.get("start_page", "home"))
+        if idx >= 0:
+            self.start_page_combo.setCurrentIndex(idx)
+        form.addRow("Стартовая страница:", self.start_page_combo)
+
+        self.restore_tabs_check = QCheckBox("Восстанавливать вкладки при запуске (в разработке)")
+        self.restore_tabs_check.setChecked(self.browser.settings.get("restore_tabs", False))
+        self.restore_tabs_check.setEnabled(False)
+        form.addRow("", self.restore_tabs_check)
+
+        layout.addWidget(group)
+
+        group2 = QGroupBox("История")
+        form2 = QFormLayout(group2)
+        self.history_limit_spin = QSpinBox()
+        self.history_limit_spin.setRange(10, 2000)
+        self.history_limit_spin.setSingleStep(10)
+        self.history_limit_spin.setValue(int(self.browser.settings.get("history_limit", 150)))
+        form2.addRow("Хранить записей истории:", self.history_limit_spin)
+        layout.addWidget(group2)
+
+        layout.addStretch()
+        return page
+
+    # ---------- Раздел «Внешний вид» ----------
+    def _build_appearance(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        title = QLabel("Внешний вид")
+        title.setObjectName("SettingsTitle")
+        layout.addWidget(title)
+
+        group = QGroupBox("Тема")
+        form = QFormLayout(group)
+        self.theme_combo = QComboBox()
+        for key, val in THEMES.items():
+            self.theme_combo.addItem(val["name"], key)
+        idx = self.theme_combo.findData(self.browser.current_theme)
+        if idx >= 0:
+            self.theme_combo.setCurrentIndex(idx)
+        form.addRow("Тема оформления:", self.theme_combo)
+        layout.addWidget(group)
+
+        group2 = QGroupBox("Главная страница")
+        form2 = QFormLayout(group2)
+        self.clock_size_spin = QSpinBox()
+        self.clock_size_spin.setRange(48, 200)
+        self.clock_size_spin.setSingleStep(4)
+        self.clock_size_spin.setValue(int(self.browser.settings.get("clock_size", 112)))
+        form2.addRow("Размер часов (px):", self.clock_size_spin)
+
+        self.show_clock_check = QCheckBox("Показывать часы на главной")
+        self.show_clock_check.setChecked(self.browser.settings.get("show_clock", True))
+        form2.addRow("", self.show_clock_check)
+
+        self.bg_overlay_spin = QSpinBox()
+        self.bg_overlay_spin.setRange(0, 90)
+        self.bg_overlay_spin.setSuffix(" %")
+        self.bg_overlay_spin.setValue(int(self.browser.settings.get("bg_overlay", 45)))
+        form2.addRow("Затемнение фона:", self.bg_overlay_spin)
+        layout.addWidget(group2)
+
+        layout.addStretch()
+        return page
+
+    # ---------- Раздел «Поиск» ----------
+    def _build_search(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        title = QLabel("Поиск")
+        title.setObjectName("SettingsTitle")
+        layout.addWidget(title)
+
+        group = QGroupBox("Поисковая система по умолчанию")
+        form = QFormLayout(group)
+        self.search_combo = QComboBox()
+        self.search_combo.addItem("Google", "https://google.com/search?q=")
+        self.search_combo.addItem("Яндекс", "https://ya.ru/search/?text=")
+        self.search_combo.addItem("Startpage (Приватный)", "https://startpage.com/sp/search?query=")
+        self.search_combo.addItem("DuckDuckGo (Приватный)", "https://duckduckgo.com/?q=")
+        self.search_combo.addItem("Bing", "https://www.bing.com/search?q=")
+        idx = self.search_combo.findData(self.browser.search_engine)
+        if idx >= 0:
+            self.search_combo.setCurrentIndex(idx)
+        form.addRow("Поисковик:", self.search_combo)
+        layout.addWidget(group)
+
+        group2 = QGroupBox("Подсказки")
+        form2 = QFormLayout(group2)
+        self.suggest_enabled_check = QCheckBox("Показывать живые подсказки при вводе")
+        self.suggest_enabled_check.setChecked(self.browser.settings.get("suggest_enabled", True))
+        form2.addRow("", self.suggest_enabled_check)
+
+        self.suggest_delay_spin = QSpinBox()
+        self.suggest_delay_spin.setRange(100, 1500)
+        self.suggest_delay_spin.setSingleStep(50)
+        self.suggest_delay_spin.setSuffix(" мс")
+        self.suggest_delay_spin.setValue(int(self.browser.settings.get("suggest_delay", 250)))
+        form2.addRow("Задержка перед запросом:", self.suggest_delay_spin)
+        layout.addWidget(group2)
+
+        layout.addStretch()
+        return page
+
+    # ---------- Раздел «Конфиденциальность» ----------
+    def _build_privacy(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        title = QLabel("Конфиденциальность")
+        title.setObjectName("SettingsTitle")
+        layout.addWidget(title)
+
+        group = QGroupBox("Данные")
+        v = QVBoxLayout(group)
+        clear_history_btn = QPushButton("Очистить историю")
+        clear_history_btn.clicked.connect(self._clear_history)
+        clear_cache_btn = QPushButton("Очистить кэш и куки")
+        clear_cache_btn.clicked.connect(self._clear_cache)
+        v.addWidget(clear_history_btn)
+        v.addWidget(clear_cache_btn)
+        layout.addWidget(group)
+
+        group2 = QGroupBox("Приватность")
+        v2 = QVBoxLayout(group2)
+        self.dnt_check = QCheckBox("Отправлять запрос Do Not Track")
+        self.dnt_check.setChecked(self.browser.settings.get("do_not_track", False))
+        v2.addWidget(self.dnt_check)
+        layout.addWidget(group2)
+
+        layout.addStretch()
+        return page
+
+    # ---------- Раздел «О браузере» ----------
+    def _build_about(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        title = QLabel("О браузере")
+        title.setObjectName("SettingsTitle")
+        layout.addWidget(title)
+
+        info = QLabel(
+            "<b>InNET</b> — лёгкий браузер на PySide6.<br><br>"
+            "Версия: <b>1.1.0</b><br>"
+            "Движок: QtWebEngine (Chromium)<br>"
+            "Темы: Dark / Light / Neon<br>"
+            "Функции: вкладки, история, избранное, живые подсказки, темы, фон на главной.<br><br>"
+            "<span style='opacity:0.6'>Сделано на Python + PySide6.</span>"
+        )
+        info.setWordWrap(True)
+        info.setObjectName("SettingsHint")
+        layout.addWidget(info)
+
+        data_label = QLabel(f"Файл данных: <code>{os.path.abspath(DATA_FILE)}</code>")
+        data_label.setObjectName("SettingsHint")
+        data_label.setWordWrap(True)
+        layout.addWidget(data_label)
+
+        layout.addStretch()
+        return page
+
+    # ---------- Переключение разделов ----------
+    def _switch_section(self, row):
+        if 0 <= row < self.stack.count():
+            self.stack.setCurrentIndex(row)
+
+    # ---------- Действия ----------
+    def _clear_history(self):
+        self.browser.history_list.clear()
+        self.browser.save_data()
+        QMessageBox.information(self, "InNET", "История очищена.")
+
+    def _clear_cache(self):
+        self.browser.profile.cookieStore().deleteAllCookies()
+        self.browser.profile.clearHttpCache()
+        QMessageBox.information(self, "InNET", "Куки и кэш очищены.")
+
+    def _apply(self):
+        b = self.browser
+        # Общие
+        b.settings["start_page"] = self.start_page_combo.currentData()
+        b.settings["history_limit"] = self.history_limit_spin.value()
+        # Внешний вид
+        b.current_theme = self.theme_combo.currentData()
+        b.settings["clock_size"] = self.clock_size_spin.value()
+        b.settings["show_clock"] = self.show_clock_check.isChecked()
+        b.settings["bg_overlay"] = self.bg_overlay_spin.value()
+        # Поиск
+        b.search_engine = self.search_combo.currentData()
+        b.settings["suggest_enabled"] = self.suggest_enabled_check.isChecked()
+        b.settings["suggest_delay"] = self.suggest_delay_spin.value()
+        # Приватность
+        b.settings["do_not_track"] = self.dnt_check.isChecked()
+
+        b.apply_theme(refresh_home=True)
+        b.save_data()
+
+        # Применяем задержку подсказок на лету
+        b.suggest_timer.setInterval(int(b.settings["suggest_delay"]))
+
+    def _save_and_close(self):
+        self._apply()
+        self.accept()
+
+
+# =====================================================================
+# 5. ГЛАВНОЕ ОКНО
+# =====================================================================
 class InNETBrowser(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -384,6 +741,18 @@ class InNETBrowser(QMainWindow):
         self.favourites = []
         self.search_engine = "https://google.com/search?q="
         self.current_theme = "dark"
+
+        # Значения настроек по умолчанию
+        self.settings = {
+            "start_page": "home",
+            "history_limit": 150,
+            "clock_size": 112,
+            "show_clock": True,
+            "bg_overlay": 45,
+            "suggest_enabled": True,
+            "suggest_delay": 250,
+            "do_not_track": False,
+        }
         self.load_data()
 
         self.profile = QWebEngineProfile.defaultProfile()
@@ -396,6 +765,7 @@ class InNETBrowser(QMainWindow):
         main_layout.setSpacing(0)
         self.setCentralWidget(central_widget)
 
+        # --- ЭТАЖ 1: Вкладки ---
         tab_bar_container = QWidget()
         tab_layout = QHBoxLayout(tab_bar_container)
         tab_layout.setContentsMargins(6, 4, 6, 0)
@@ -418,6 +788,7 @@ class InNETBrowser(QMainWindow):
 
         main_layout.addWidget(tab_bar_container)
 
+        # --- ЭТАЖ 2: Навигация ---
         nav_panel = QWidget()
         nav_panel.setObjectName("TopPanel")
         nav_layout = QHBoxLayout(nav_panel)
@@ -449,6 +820,7 @@ class InNETBrowser(QMainWindow):
 
         self.suggest_timer = QTimer()
         self.suggest_timer.setSingleShot(True)
+        self.suggest_timer.setInterval(int(self.settings.get("suggest_delay", 250)))
         self.suggest_timer.timeout.connect(self.fetch_suggestions)
         self.url_bar.textEdited.connect(self.on_text_edited)
         self.worker = None
@@ -466,9 +838,9 @@ class InNETBrowser(QMainWindow):
         menu.addAction("Новая вкладка", lambda: self.add_new_tab())
         menu.addSeparator()
         menu.addAction("История", self.show_history)
-        menu.addAction("Удалить данные", self.clear_all_data)
-        menu.addSeparator()
         menu.addAction("Настройки", self.open_settings)
+        menu.addSeparator()
+        menu.addAction("Удалить данные", self.clear_all_data)
         menu_btn.setMenu(menu)
 
         nav_layout.addWidget(back_btn)
@@ -480,11 +852,16 @@ class InNETBrowser(QMainWindow):
         nav_layout.addWidget(menu_btn)
         main_layout.addWidget(nav_panel)
 
+        # --- ЭТАЖ 3: Стек страниц ---
         self.pages_stack = QStackedWidget()
         main_layout.addWidget(self.pages_stack)
 
         self.apply_theme(refresh_home=False)
-        self.add_new_tab()
+
+        if self.settings.get("start_page") == "blank":
+            self.add_new_tab(url="about:blank")
+        else:
+            self.add_new_tab()
 
     # ---------- Избранное ----------
     def update_favourite_menu(self):
@@ -524,6 +901,12 @@ class InNETBrowser(QMainWindow):
                 self.favourites = data.get("favourites", [])
                 raw_hist = data.get("history", [])
                 self.history_list = [h for h in raw_hist if isinstance(h, dict)]
+
+                # Подтягиваем дополнительные настройки
+                saved_settings = data.get("settings", {})
+                for key in self.settings:
+                    if key in saved_settings:
+                        self.settings[key] = saved_settings[key]
             except Exception:
                 pass
 
@@ -534,7 +917,8 @@ class InNETBrowser(QMainWindow):
                     "search_engine": self.search_engine,
                     "theme": self.current_theme,
                     "favourites": self.favourites,
-                    "history": self.history_list[-150:]
+                    "history": self.history_list[-int(self.settings.get("history_limit", 150)):],
+                    "settings": self.settings,
                 }, f, ensure_ascii=False, indent=2)
         except Exception:
             pass
@@ -548,11 +932,14 @@ class InNETBrowser(QMainWindow):
 
     # ---------- Подсказки ----------
     def on_text_edited(self, text):
+        if not self.settings.get("suggest_enabled", True):
+            self.completer_model.setStringList([])
+            return
         text = text.strip()
         if not text or text.startswith(("http://", "https://", "innet://")):
             self.completer_model.setStringList([])
             return
-        self.suggest_timer.start(250)
+        self.suggest_timer.start(int(self.settings.get("suggest_delay", 250)))
 
     def fetch_suggestions(self):
         query = self.url_bar.text().strip()
@@ -570,17 +957,13 @@ class InNETBrowser(QMainWindow):
         self.url_bar.setText(text)
         self.navigate_to_url()
 
-    # ---------- Навигация ----------
+    # ---------- Вкладки ----------
     def current_browser(self):
         return self.pages_stack.currentWidget()
 
     def _background_css(self):
         if not os.path.exists(BACKGROUND_FILE):
-            print("[InNET] BG: файл не найден:", os.path.abspath(BACKGROUND_FILE))
             return "none"
-        abs_path = os.path.abspath(BACKGROUND_FILE)
-        print("[InNET] BG path:", abs_path, "| size:", os.path.getsize(abs_path), "bytes")
-        # Относительный путь — резолвится от baseUrl (file:// папка проекта)
         return f"url('{os.path.basename(BACKGROUND_FILE)}')"
 
     def get_home_html(self):
@@ -592,20 +975,23 @@ class InNETBrowser(QMainWindow):
                 with open(LOGO_FILE, "rb") as f:
                     img_base64 = base64.b64encode(f.read()).decode("utf-8")
                 logo_html = f'<img class="brand-logo" src="data:image/png;base64,{img_base64}" alt="InNET">'
-            except Exception as e:
-                print("[InNET] Ошибка чтения логотипа:", e)
+            except Exception:
                 logo_html = ""
 
         bg_css = self._background_css()
         if bg_css == "none":
             bg_overlay = "transparent"
         else:
+            alpha = max(0, min(90, int(self.settings.get("bg_overlay", 45)))) / 100.0
             if self.current_theme == "light":
-                bg_overlay = "rgba(255, 255, 255, 0.55)"
+                bg_overlay = f"rgba(255, 255, 255, {alpha})"
             else:
-                bg_overlay = "rgba(0, 0, 0, 0.45)"
+                bg_overlay = f"rgba(0, 0, 0, {alpha})"
 
-        return (
+        clock_size = int(self.settings.get("clock_size", 112))
+        clock_visible = self.settings.get("show_clock", True)
+
+        html = (
             HOME_HTML
             .replace("{logo}", logo_html)
             .replace("{search_engine}", self.search_engine)
@@ -616,20 +1002,28 @@ class InNETBrowser(QMainWindow):
             .replace("{accent}", t["accent"])
             .replace("{bg_image_css}", bg_css)
             .replace("{bg_overlay}", bg_overlay)
+            .replace("{clock_size}", str(clock_size))
         )
 
+        if not clock_visible:
+            html = html.replace(
+                '<div class="clock" id="clock">--:--</div>',
+                '<div class="clock" id="clock" style="display:none">--:--</div>'
+            ).replace(
+                '<div class="date" id="date"></div>',
+                '<div class="date" id="date" style="display:none"></div>'
+            )
+
+        return html
+
     def _load_home(self, browser):
-        """Сохраняем HTML в файл рядом с картинкой и грузим через file:// URL.
-        Это гарантирует, что QtWebEngine увидит background.jpg."""
         html = self.get_home_html()
         try:
             with open(HOME_TMP_FILE, "w", encoding="utf-8") as f:
                 f.write(html)
             file_url = QUrl.fromLocalFile(os.path.abspath(HOME_TMP_FILE))
             browser.setUrl(file_url)
-        except Exception as e:
-            print("[InNET] Не удалось загрузить главную через файл:", e)
-            # fallback
+        except Exception:
             base_url = QUrl.fromLocalFile(os.path.abspath(".") + os.sep)
             browser.setHtml(html, base_url)
 
@@ -721,7 +1115,7 @@ class InNETBrowser(QMainWindow):
         else:
             self.url_bar.setText(url_str)
 
-    # ---------- История и настройки ----------
+    # ---------- История ----------
     def show_history(self):
         t = THEMES.get(self.current_theme, THEMES["dark"])
         items_html = "".join(
@@ -766,50 +1160,9 @@ class InNETBrowser(QMainWindow):
         self.save_data()
         QMessageBox.information(self, "InNET", "Куки, кэш и история очищены!")
 
+    # ---------- Настройки ----------
     def open_settings(self):
-        theme = THEMES.get(self.current_theme, THEMES["dark"])
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Настройки InNET")
-        dialog.setFixedSize(380, 240)
-        dialog.setStyleSheet(theme["qss"])
-
-        layout = QVBoxLayout(dialog)
-        layout.setSpacing(10)
-
-        layout.addWidget(QLabel("Тема оформления:"))
-        theme_combo = QComboBox()
-        for key, val in THEMES.items():
-            theme_combo.addItem(val["name"], key)
-        idx_t = theme_combo.findData(self.current_theme)
-        if idx_t >= 0:
-            theme_combo.setCurrentIndex(idx_t)
-        layout.addWidget(theme_combo)
-
-        layout.addWidget(QLabel("Поисковая система по умолчанию:"))
-        search_combo = QComboBox()
-        search_combo.addItem("Google", "https://google.com/search?q=")
-        search_combo.addItem("Яндекс", "https://ya.ru/search/?text=")
-        search_combo.addItem("Startpage (Приватный)", "https://startpage.com/sp/search?query=")
-        idx_s = search_combo.findData(self.search_engine)
-        if idx_s >= 0:
-            search_combo.setCurrentIndex(idx_s)
-        layout.addWidget(search_combo)
-
-        layout.addStretch()
-
-        save_btn = QPushButton("Сохранить настройки")
-        save_btn.setStyleSheet(f"background-color: {theme['accent']}; color: #ffffff; font-weight: bold; padding: 8px; border-radius: 2px;")
-
-        def save_settings():
-            self.current_theme = theme_combo.currentData()
-            self.search_engine = search_combo.currentData()
-            self.save_data()
-            self.apply_theme()
-            dialog.accept()
-
-        save_btn.clicked.connect(save_settings)
-        layout.addWidget(save_btn)
-
+        dialog = SettingsDialog(self, self)
         dialog.exec()
 
 
