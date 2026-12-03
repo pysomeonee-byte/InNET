@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #ffffff;
+            background-color: #121212;
+        }
+
+        .bg-layer {
+            position: fixed;
+            inset: 0;
+            background-image: url('background.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: -2;
+        }
+        .bg-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: -1;
+        }
+
+        .brand {
+            position: fixed;
+            top: 28px;
+            left: 32px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            color: #ffffff;
+            z-index: 10;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.35);
+        }
+        .brand span { color: #38bdf8; }
+        .brand-logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 2px;
+            object-fit: cover;
+        }
+
+        .center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 16vh;
+            min-height: 100vh;
+        }
+
+        .clock {
+            font-size: 112px;
+            font-weight: 200;
+            letter-spacing: -2px;
+            line-height: 1;
+            color: #ffffff;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 2px 12px rgba(0,0,0,0.35);
+        }
+        .date {
+            margin-top: 8px;
+            font-size: 16px;
+            opacity: 0.7;
+            letter-spacing: 1px;
+            text-transform: capitalize;
+            text-shadow: 0 1px 6px rgba(0,0,0,0.35);
+        }
+
+        .search-box {
+            display: flex;
+            width: 100%;
+            max-width: 720px;
+            margin-top: 56px;
+        }
+        input {
+            flex: 1;
+            padding: 18px 24px;
+            font-size: 18px;
+            border: 1px solid #2e2e34;
+            border-radius: 2px;
+            background-color: #1e1e22;
+            color: #ffffff;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        input:focus {
+            border-color: #38bdf8;
+        }
+        input::placeholder {
+            color: #ffffff;
+            opacity: 0.4;
+        }
+
+        .tiles {
+            margin-top: 48px;
+            display: flex;
+            gap: 24px;
+        }
+        .tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-decoration: none;
+            color: #ffffff;
+            width: 84px;
+            transition: transform 0.15s;
+        }
+        .tile:hover {
+            transform: translateY(-2px);
+        }
+        .tile-icon {
+            width: 64px;
+            height: 64px;
+            background-color: #1e1e22;
+            border: 1px solid #2e2e34;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 8px;
+        }
+        .tile:hover .tile-icon {
+            border-color: #38bdf8;
+        }
+        .tile-icon img {
+            width: 32px;
+            height: 32px;
+            border-radius: 0px;
+        }
+        .tile span {
+            font-size: 12px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-layer"></div>
+    <div class="bg-overlay"></div>
+
+    <div class="brand">
+        <img class="brand-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAxElEQVRYR+2S0Q2DMAxEyWxM1QmYqrNRncSppyNpQQI7hb6/OMG8XFyG6TkPiZR+BB5jCQ1iSf6dAAU+PQnO6H5NWvu1esneWoC0ftSqE+/nElb/cQG9EQlNANxXADdH3GkJdCPgcxA2hEwA3FeAkacl0I2AzoHPBdfE6vVBAvrhloi/rcn1BABu6Tf2NTk8AYCa/9DX5DQBgJrvax/wFzglAYA6ar6vfcC1BZTwBEDt2XY/gX+g4IyfVw4RiGIlkES6wAtniwefMtjQgQAAABBkZUJHRTk1QjBBQTcwQjZEMDRGMkmSFiwAAAAASUVORK5CYII=" alt="InNET">
+        <div>In<span>NET</span></div>
+    </div>
+
+    <div class="center">
+        <div class="clock" id="clock">--:--</div>
+        <div class="date" id="date"></div>
+
+        <div class="search-box">
+            <input id="searchInput" type="text" placeholder="Поиск в сети или ввод адреса..." autofocus>
+        </div>
+
+        <div class="tiles">
+            <a class="tile" href="https://github.com">
+                <div class="tile-icon">
+                    <img src="https://github.com/fluidicon.png" alt="GitHub">
+                </div>
+                <span>GitHub</span>
+            </a>
+            <a class="tile" href="https://netlify.app">
+                <div class="tile-icon">
+                    <img src="https://www.netlify.com/favicon.ico" alt="Cork">
+                </div>
+                <span>Cork</span>
+            </a>
+            <a class="tile" href="https://youtube.com">
+                <div class="tile-icon">
+                    <img src="https://www.youtube.com/s/desktop/f7b5e8d4/img/favicon_32.png" alt="YouTube">
+                </div>
+                <span>YouTube</span>
+            </a>
+            <a class="tile" href="https://stepik.org">
+                <div class="tile-icon">
+                    <img src="https://stepik.org/favicon.ico" alt="Stepik">
+                </div>
+                <span>Stepik</span>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        function updateClock() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, "0");
+            const mm = String(now.getMinutes()).padStart(2, "0");
+            document.getElementById("clock").textContent = hh + ":" + mm;
+
+            const days = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
+            const months = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+            const d = now.getDate();
+            const dayName = days[now.getDay()];
+            const monthName = months[now.getMonth()];
+            document.getElementById("date").textContent = dayName + ", " + d + " " + monthName;
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        document.getElementById("searchInput").addEventListener("keydown", function(e) {
+            if (e.key === "Enter" && this.value.trim() !== "") {
+                const query = encodeURIComponent(this.value.trim());
+                window.location.href = "https://google.com/search?q=" + query;
+            }
+        });
+    </script>
+</body>
+</html>
