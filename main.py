@@ -5,28 +5,184 @@ import base64
 import urllib.request
 import urllib.parse
 from datetime import datetime
-from PySide6.QtCore import QUrl, QTimer, Qt, QStringListModel, QThread, Signal, QSize
+from PySide6.QtCore import QUrl, QTimer, Qt, QStringListModel, QThread, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QTabBar, QStackedWidget, QPushButton, QLineEdit, QMenu,
     QDialog, QLabel, QComboBox, QMessageBox, QCompleter,
     QListWidget, QListWidgetItem, QCheckBox, QSpinBox, QGroupBox,
-    QFormLayout, QDialogButtonBox, QFrame, QScrollArea
+    QFormLayout, QDialogButtonBox
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineSettings
 
 
-LOGO_FILE = "logo.png"
-DATA_FILE = "innet_data.json"
-BACKGROUND_FILE = "background.jpg"
-HOME_TMP_FILE = "_innet_home.html"
+
+
+
+
+
+
+
+
+
+if getattr(sys, "frozen", False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+LOGO_FILE = os.path.join(BASE_DIR, "logo.png")
+DATA_FILE = os.path.join(BASE_DIR, "innet_data.json")
+BACKGROUND_FILE = os.path.join(BASE_DIR, "background.jpg")
+HOME_TMP_FILE = os.path.join(BASE_DIR, "_innet_home.html")
 
 
 # =====================================================================
-# 1. ГЕНЕРАТОР СТИЛЕЙ И ТЕМ ОФОРМЛЕНИЯ
+# 1. ЛОКАЛИЗАЦИЯ
 # =====================================================================
+TRANSLATIONS = {
+    "en": {
+        "app_title": "InNET",
+        "new_tab": "New tab",
+        "home": "Home",
+        "history": "History",
+        "settings": "Settings",
+        "back": "Back",
+        "forward": "Forward",
+        "reload": "Reload",
+        "open_home": "Home page",
+        "favourites": "Bookmarks",
+        "menu": "Menu",
+        "url_placeholder": "Enter address or search query...",
+        "add_bookmark": "★ Bookmark this page",
+        "bookmarks_empty": "No bookmarks yet",
+        "new_tab_menu": "New tab",
+        "history_menu": "History",
+        "settings_menu": "Settings",
+        "clear_data_menu": "Clear browsing data",
+        "data_cleared": "Cookies, cache and history cleared!",
+        "search_engine_google": "Google",
+        "search_engine_yandex": "Yandex",
+        "search_engine_startpage": "Startpage (Private)",
+        "search_engine_ddg": "DuckDuckGo (Private)",
+        "search_engine_bing": "Bing",
+        "settings_title": "InNET Settings",
+        "general": "General",
+        "appearance": "Appearance",
+        "search": "Search",
+        "privacy": "Privacy",
+        "about": "About",
+        "startup_group": "Startup",
+        "start_page_label": "Startup page:",
+        "start_page_home": "InNET home page",
+        "start_page_blank": "Blank page",
+        "restore_tabs_check": "Restore tabs on startup (in development)",
+        "history_group": "History",
+        "history_limit_label": "Keep history entries:",
+        "theme_group": "Theme",
+        "theme_label": "Theme:",
+        "home_group": "Home page",
+        "clock_size_label": "Clock size (px):",
+        "show_clock_check": "Show clock on home page",
+        "bg_overlay_label": "Background dim:",
+        "search_default_group": "Default search engine",
+        "search_label": "Search engine:",
+        "suggestions_group": "Suggestions",
+        "suggestions_enabled_check": "Show live suggestions while typing",
+        "suggestions_delay_label": "Delay before request:",
+        "data_group": "Data",
+        "clear_history_btn": "Clear history",
+        "clear_cache_btn": "Clear cache and cookies",
+        "privacy_group": "Privacy",
+        "dnt_check": "Send Do Not Track request",
+        "language_group": "Language",
+        "language_label": "Interface language:",
+        "save": "Save",
+        "cancel": "Cancel",
+        "apply": "Apply",
+        "about_text": "<b>InNET</b> — a lightweight browser built with PySide6.<br><br>Version: <b>1.1.0</b><br>Engine: QtWebEngine (Chromium)<br>Themes: Dark / Light / Neon<br>Features: tabs, history, bookmarks, live suggestions, themes, home background.<br><br><span style='opacity:0.6'>Made with Python + PySide6.</span>",
+        "data_file_label": "Data file:",
+        "history_empty": "History is empty",
+        "history_title": "InNET Browsing History",
+        "tab_loading": "Loading...",
+        "not_found": "Page not found",
+        "bookmark_added": "Bookmark added",
+        "history_cleared": "History cleared.",
+        "cache_cleared": "Cookies and cache cleared.",
+    },
+    "ru": {
+        "app_title": "InNET",
+        "new_tab": "Новая вкладка",
+        "home": "Главная",
+        "history": "История",
+        "settings": "Настройки",
+        "back": "Назад",
+        "forward": "Вперёд",
+        "reload": "Обновить",
+        "open_home": "Домашняя страница",
+        "favourites": "Избранное",
+        "menu": "Меню",
+        "url_placeholder": "Введите адрес или поисковый запрос...",
+        "add_bookmark": "★ Добавить в избранное",
+        "bookmarks_empty": "Список пуст",
+        "new_tab_menu": "Новая вкладка",
+        "history_menu": "История",
+        "settings_menu": "Настройки",
+        "clear_data_menu": "Удалить данные",
+        "data_cleared": "Куки, кэш и история очищены!",
+        "search_engine_google": "Google",
+        "search_engine_yandex": "Яндекс",
+        "search_engine_startpage": "Startpage (Приватный)",
+        "search_engine_ddg": "DuckDuckGo (Приватный)",
+        "search_engine_bing": "Bing",
+        "settings_title": "Настройки InNET",
+        "general": "Общие",
+        "appearance": "Внешний вид",
+        "search": "Поиск",
+        "privacy": "Конфиденциальность",
+        "about": "О браузере",
+        "startup_group": "Запуск",
+        "start_page_label": "Стартовая страница:",
+        "start_page_home": "Главная страница InNET",
+        "start_page_blank": "Пустая страница",
+        "restore_tabs_check": "Восстанавливать вкладки при запуске (в разработке)",
+        "history_group": "История",
+        "history_limit_label": "Хранить записей истории:",
+        "theme_group": "Тема",
+        "theme_label": "Тема оформления:",
+        "home_group": "Главная страница",
+        "clock_size_label": "Размер часов (px):",
+        "show_clock_check": "Показывать часы на главной",
+        "bg_overlay_label": "Затемнение фона:",
+        "search_default_group": "Поисковая система по умолчанию",
+        "search_label": "Поисковик:",
+        "suggestions_group": "Подсказки",
+        "suggestions_enabled_check": "Показывать живые подсказки при вводе",
+        "suggestions_delay_label": "Задержка перед запросом:",
+        "data_group": "Данные",
+        "clear_history_btn": "Очистить историю",
+        "clear_cache_btn": "Очистить кэш и куки",
+        "privacy_group": "Приватность",
+        "dnt_check": "Отправлять запрос Do Not Track",
+        "language_group": "Язык",
+        "language_label": "Язык интерфейса:",
+        "save": "Сохранить",
+        "cancel": "Отмена",
+        "apply": "Применить",
+        "about_text": "<b>InNET</b> — лёгкий браузер на PySide6.<br><br>Версия: <b>1.1.0</b><br>Движок: QtWebEngine (Chromium)<br>Темы: Dark / Light / Neon<br>Функции: вкладки, история, избранное, живые подсказки, темы, фон на главной.<br><br><span style='opacity:0.6'>Сделано на Python + PySide6.</span>",
+        "data_file_label": "Файл данных:",
+        "history_empty": "История пуста",
+        "history_title": "История посещений InNET",
+        "tab_loading": "Загрузка...",
+        "not_found": "Страница не найдена",
+        "bookmark_added": "Добавлено в избранное",
+        "history_cleared": "История очищена.",
+        "cache_cleared": "Куки и кэш очищены.",
+    }
+}
+
+
 def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hover_col, accent_col):
     return f"""
     QMainWindow, QWidget#TopPanel {{
@@ -60,8 +216,40 @@ def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hove
     QPushButton:hover {{
         border: 1px solid {accent_col};
     }}
+    QPushButton#NavButton {{
+        padding: 0;
+        min-width: 30px;
+        max-width: 30px;
+        min-height: 30px;
+        max-height: 30px;
+        font-size: 16px;
+        text-align: center;
+    }}
+    QPushButton#NavButton:hover {{
+        border: 1px solid {accent_col};
+    }}
+    QPushButton#MenuButton {{
+        padding: 0;
+        min-width: 32px;
+        max-width: 32px;
+        min-height: 30px;
+        max-height: 30px;
+        font-size: 18px;
+        font-weight: bold;
+        text-align: center;
+    }}
+    QPushButton#FavButton {{
+        padding: 0;
+        min-width: 32px;
+        max-width: 32px;
+        min-height: 30px;
+        max-height: 30px;
+        font-size: 16px;
+        text-align: center;
+    }}
     QPushButton::menu-indicator {{
         image: none;
+        width: 0;
     }}
     QLineEdit, QComboBox, QSpinBox {{
         background-color: {bg_input};
@@ -149,7 +337,8 @@ def build_qss(bg_main, bg_top, bg_input, text_main, text_muted, border_col, hove
 
 THEMES = {
     "dark": {
-        "name": "Темная (Классическая)",
+        "name": "Dark (Classic)",
+        "name_ru": "Темная (Классическая)",
         "qss": build_qss("#18181b", "#09090b", "#09090b", "#ffffff", "#a1a1aa", "#3f3f46", "#27272a", "#38bdf8"),
         "home_bg": "#121212",
         "home_text": "#ffffff",
@@ -158,7 +347,8 @@ THEMES = {
         "accent": "#38bdf8"
     },
     "light": {
-        "name": "Светлая (Дневная)",
+        "name": "Light (Day)",
+        "name_ru": "Светлая (Дневная)",
         "qss": build_qss("#f4f4f5", "#e4e4e7", "#ffffff", "#18181b", "#52525b", "#d4d4d8", "#e4e4e7", "#0284c7"),
         "home_bg": "#fafafa",
         "home_text": "#18181b",
@@ -167,7 +357,8 @@ THEMES = {
         "accent": "#0284c7"
     },
     "neon": {
-        "name": "Киберпанк (Matrix / Neon)",
+        "name": "Cyberpunk (Matrix / Neon)",
+        "name_ru": "Киберпанк (Matrix / Neon)",
         "qss": build_qss("#050807", "#000000", "#0a120e", "#d1fae5", "#6ee7b7", "#065f46", "#064e3b", "#10b981"),
         "home_bg": "#030705",
         "home_text": "#ecfdf5",
@@ -179,151 +370,75 @@ THEMES = {
 
 
 # =====================================================================
-# 2. HTML ГЛАВНОЙ
+# 2. HTML ГЛАВНОЙ (плейсхолдеры, в т.ч. язык)
 # =====================================================================
 HOME_HTML = """
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="{lang}">
 <head>
     <meta charset="UTF-8">
     <style>
         * { box-sizing: border-box; }
         html, body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
+            margin: 0; padding: 0; min-height: 100vh;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             color: {home_text};
             background-color: {home_bg};
         }
         .bg-layer {
-            position: fixed;
-            inset: 0;
+            position: fixed; inset: 0;
             background-image: {bg_image_css};
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
+            background-size: cover; background-position: center; background-repeat: no-repeat;
             z-index: -2;
         }
-        .bg-overlay {
-            position: fixed;
-            inset: 0;
-            background: {bg_overlay};
-            z-index: -1;
-        }
+        .bg-overlay { position: fixed; inset: 0; background: {bg_overlay}; z-index: -1; }
         .brand {
-            position: fixed;
-            top: 28px;
-            left: 32px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 26px;
-            font-weight: 600;
-            letter-spacing: 1.5px;
-            color: {home_text};
-            z-index: 10;
+            position: fixed; top: 28px; left: 32px;
+            display: flex; align-items: center; gap: 12px;
+            font-size: 26px; font-weight: 600; letter-spacing: 1.5px;
+            color: {home_text}; z-index: 10;
             text-shadow: 0 1px 4px rgba(0,0,0,0.35);
         }
         .brand span { color: {accent}; }
-        .brand-logo {
-            width: 38px;
-            height: 38px;
-            border-radius: 2px;
-            object-fit: cover;
-        }
+        .brand-logo { width: 38px; height: 38px; border-radius: 2px; object-fit: cover; }
         .center {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-start;
-            padding-top: 16vh;
-            min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-start; padding-top: 16vh; min-height: 100vh;
         }
         .clock {
-            font-size: {clock_size}px;
-            font-weight: 200;
-            letter-spacing: -2px;
-            line-height: 1;
-            color: {home_text};
-            font-variant-numeric: tabular-nums;
+            font-size: {clock_size}px; font-weight: 200; letter-spacing: -2px; line-height: 1;
+            color: {home_text}; font-variant-numeric: tabular-nums;
             text-shadow: 0 2px 12px rgba(0,0,0,0.35);
         }
         .date {
-            margin-top: 8px;
-            font-size: 16px;
-            opacity: 0.7;
-            letter-spacing: 1px;
-            text-transform: capitalize;
-            text-shadow: 0 1px 6px rgba(0,0,0,0.35);
+            margin-top: 8px; font-size: 16px; opacity: 0.7; letter-spacing: 1px;
+            text-transform: capitalize; text-shadow: 0 1px 6px rgba(0,0,0,0.35);
         }
-        .search-box {
-            display: flex;
-            width: 100%;
-            max-width: 720px;
-            margin-top: 56px;
-        }
+        .search-box { display: flex; width: 100%; max-width: 720px; margin-top: 56px; }
         input {
-            flex: 1;
-            padding: 18px 24px;
-            font-size: 18px;
-            border: 1px solid {home_border};
-            border-radius: 2px;
-            background-color: {home_card};
-            color: {home_text};
-            outline: none;
+            flex: 1; padding: 18px 24px; font-size: 18px;
+            border: 1px solid {home_border}; border-radius: 2px;
+            background-color: {home_card}; color: {home_text}; outline: none;
             transition: border-color 0.15s;
         }
-        input:focus {
-            border-color: {accent};
-        }
-        input::placeholder {
-            color: {home_text};
-            opacity: 0.4;
-        }
-        .tiles {
-            margin-top: 48px;
-            display: flex;
-            gap: 24px;
-        }
+        input:focus { border-color: {accent}; }
+        input::placeholder { color: {home_text}; opacity: 0.4; }
+        .tiles { margin-top: 48px; display: flex; gap: 24px; }
         .tile {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-decoration: none;
-            color: {home_text};
-            width: 84px;
-            transition: transform 0.15s;
+            display: flex; flex-direction: column; align-items: center;
+            text-decoration: none; color: {home_text}; width: 84px; transition: transform 0.15s;
         }
-        .tile:hover {
-            transform: translateY(-2px);
-        }
+        .tile:hover { transform: translateY(-2px); }
         .tile-icon {
-            width: 64px;
-            height: 64px;
-            background-color: {home_card};
-            border: 1px solid {home_border};
-            border-radius: 2px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 8px;
+            width: 64px; height: 64px; background-color: {home_card};
+            border: 1px solid {home_border}; border-radius: 2px;
+            display: flex; align-items: center; justify-content: center; margin-bottom: 8px;
         }
-        .tile:hover .tile-icon {
-            border-color: {accent};
-        }
-        .tile-icon img {
-            width: 32px;
-            height: 32px;
-            border-radius: 0px;
-        }
+        .tile:hover .tile-icon { border-color: {accent}; }
+        .tile-icon img { width: 32px; height: 32px; border-radius: 0px; }
         .tile span {
-            font-size: 12px;
-            text-align: center;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            width: 100%;
+            font-size: 12px; text-align: center; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis; width: 100%;
             text-shadow: 0 1px 4px rgba(0,0,0,0.4);
         }
     </style>
@@ -331,65 +446,33 @@ HOME_HTML = """
 <body>
     <div class="bg-layer"></div>
     <div class="bg-overlay"></div>
-
     <div class="brand">
         {logo}
         <div>In<span>NET</span></div>
     </div>
-
     <div class="center">
         <div class="clock" id="clock">--:--</div>
         <div class="date" id="date"></div>
-
         <div class="search-box">
-            <input id="searchInput" type="text" placeholder="Поиск в сети или ввод адреса..." autofocus>
+            <input id="searchInput" type="text" placeholder="{placeholder}" autofocus>
         </div>
-
-        <div class="tiles">
-            <a class="tile" href="https://github.com">
-                <div class="tile-icon">
-                    <img src="https://github.com/fluidicon.png" alt="GitHub">
-                </div>
-                <span>GitHub</span>
-            </a>
-            <a class="tile" href="https://netlify.app">
-                <div class="tile-icon">
-                    <img src="https://www.netlify.com/favicon.ico" alt="Cork">
-                </div>
-                <span>Cork</span>
-            </a>
-            <a class="tile" href="https://youtube.com">
-                <div class="tile-icon">
-                    <img src="https://www.youtube.com/s/desktop/f7b5e8d4/img/favicon_32.png" alt="YouTube">
-                </div>
-                <span>YouTube</span>
-            </a>
-            <a class="tile" href="https://stepik.org">
-                <div class="tile-icon">
-                    <img src="https://stepik.org/favicon.ico" alt="Stepik">
-                </div>
-                <span>Stepik</span>
-            </a>
+        
         </div>
     </div>
-
     <script>
+        const DAYS = {days};
+        const MONTHS = {months};
         function updateClock() {
             const now = new Date();
             const hh = String(now.getHours()).padStart(2, "0");
             const mm = String(now.getMinutes()).padStart(2, "0");
             document.getElementById("clock").textContent = hh + ":" + mm;
-
-            const days = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
-            const months = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
-            const d = now.getDate();
-            const dayName = days[now.getDay()];
-            const monthName = months[now.getMonth()];
-            document.getElementById("date").textContent = dayName + ", " + d + " " + monthName;
+            const dayName = DAYS[now.getDay()];
+            const monthName = MONTHS[now.getMonth()];
+            document.getElementById("date").textContent = dayName + ", " + now.getDate() + " " + monthName;
         }
         updateClock();
         setInterval(updateClock, 1000);
-
         document.getElementById("searchInput").addEventListener("keydown", function(e) {
             if (e.key === "Enter" && this.value.trim() !== "") {
                 const query = encodeURIComponent(this.value.trim());
@@ -425,42 +508,38 @@ class SuggestWorker(QThread):
 
 
 # =====================================================================
-# 4. ДИАЛОГ НАСТРОЕК (как в нормальных браузерах)
+# 4. ДИАЛОГ НАСТРОЕК
 # =====================================================================
 class SettingsDialog(QDialog):
-    """Настройки с боковым меню разделов: Общие, Внешний вид, Поиск, Конфиденциальность, О браузере."""
-
     SECTIONS = [
-        ("general", "Общие"),
-        ("appearance", "Внешний вид"),
-        ("search", "Поиск"),
-        ("privacy", "Конфиденциальность"),
-        ("about", "О браузере"),
+        ("general", "general"),
+        ("appearance", "appearance"),
+        ("search", "search"),
+        ("privacy", "privacy"),
+        ("about", "about"),
     ]
 
     def __init__(self, browser: "InNETBrowser", parent=None):
         super().__init__(parent)
         self.browser = browser
-        self.setWindowTitle("Настройки InNET")
-        self.resize(760, 520)
+        self.setWindowTitle(browser.tr_("settings_title"))
+        self.resize(780, 560)
         self.setStyleSheet(THEMES.get(browser.current_theme, THEMES["dark"])["qss"])
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # --- Левое меню ---
         self.nav = QListWidget()
         self.nav.setObjectName("SettingsNav")
-        self.nav.setFixedWidth(200)
-        for key, label in self.SECTIONS:
-            item = QListWidgetItem(label)
+        self.nav.setFixedWidth(210)
+        for key, _ in self.SECTIONS:
+            item = QListWidgetItem(browser.tr_(key))
             item.setData(Qt.UserRole, key)
             self.nav.addItem(item)
         self.nav.currentRowChanged.connect(self._switch_section)
         root.addWidget(self.nav)
 
-        # --- Правая часть: заголовок + стек страниц ---
         right = QWidget()
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(24, 20, 24, 16)
@@ -474,96 +553,96 @@ class SettingsDialog(QDialog):
         self.stack.addWidget(self._build_about())
         right_layout.addWidget(self.stack, 1)
 
-        # --- Кнопки ---
         buttons = QDialogButtonBox()
-        save_btn = buttons.addButton("Сохранить", QDialogButtonBox.AcceptRole)
-        cancel_btn = buttons.addButton("Отмена", QDialogButtonBox.RejectRole)
-        apply_btn = buttons.addButton("Применить", QDialogButtonBox.ApplyRole)
-        save_btn.clicked.connect(self._save_and_close)
-        cancel_btn.clicked.connect(self.reject)
-        apply_btn.clicked.connect(self._apply)
+        self.save_btn = buttons.addButton(browser.tr_("save"), QDialogButtonBox.AcceptRole)
+        self.cancel_btn = buttons.addButton(browser.tr_("cancel"), QDialogButtonBox.RejectRole)
+        self.apply_btn = buttons.addButton(browser.tr_("apply"), QDialogButtonBox.ApplyRole)
+        self.save_btn.clicked.connect(self._save_and_close)
+        self.cancel_btn.clicked.connect(self.reject)
+        self.apply_btn.clicked.connect(self._apply)
         right_layout.addWidget(buttons)
 
         root.addWidget(right, 1)
-
-        # Выбираем первый раздел
         self.nav.setCurrentRow(0)
 
-    # ---------- Раздел «Общие» ----------
     def _build_general(self):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        title = QLabel("Общие")
+        title = QLabel(self.browser.tr_("general"))
         title.setObjectName("SettingsTitle")
         layout.addWidget(title)
 
-        group = QGroupBox("Запуск")
-        form = QFormLayout(group)
-        form.setLabelAlignment(Qt.AlignLeft)
-        form.setHorizontalSpacing(16)
-        form.setVerticalSpacing(10)
+        # Язык
+        lang_group = QGroupBox(self.browser.tr_("language_group"))
+        lang_form = QFormLayout(lang_group)
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem("English", "en")
+        self.lang_combo.addItem("Русский", "ru")
+        idx = self.lang_combo.findData(self.browser.settings.get("language", "en"))
+        if idx >= 0:
+            self.lang_combo.setCurrentIndex(idx)
+        lang_form.addRow(self.browser.tr_("language_label"), self.lang_combo)
+        layout.addWidget(lang_group)
 
+        # Запуск
+        group = QGroupBox(self.browser.tr_("startup_group"))
+        form = QFormLayout(group)
         self.start_page_combo = QComboBox()
-        self.start_page_combo.addItem("Главная страница InNET", "home")
-        self.start_page_combo.addItem("Пустая страница", "blank")
+        self.start_page_combo.addItem(self.browser.tr_("start_page_home"), "home")
+        self.start_page_combo.addItem(self.browser.tr_("start_page_blank"), "blank")
         idx = self.start_page_combo.findData(self.browser.settings.get("start_page", "home"))
         if idx >= 0:
             self.start_page_combo.setCurrentIndex(idx)
-        form.addRow("Стартовая страница:", self.start_page_combo)
-
-        self.restore_tabs_check = QCheckBox("Восстанавливать вкладки при запуске (в разработке)")
-        self.restore_tabs_check.setChecked(self.browser.settings.get("restore_tabs", False))
-        self.restore_tabs_check.setEnabled(False)
-        form.addRow("", self.restore_tabs_check)
-
+        form.addRow(self.browser.tr_("start_page_label"), self.start_page_combo)
         layout.addWidget(group)
 
-        group2 = QGroupBox("История")
+        # История
+        group2 = QGroupBox(self.browser.tr_("history_group"))
         form2 = QFormLayout(group2)
         self.history_limit_spin = QSpinBox()
         self.history_limit_spin.setRange(10, 2000)
         self.history_limit_spin.setSingleStep(10)
         self.history_limit_spin.setValue(int(self.browser.settings.get("history_limit", 150)))
-        form2.addRow("Хранить записей истории:", self.history_limit_spin)
+        form2.addRow(self.browser.tr_("history_limit_label"), self.history_limit_spin)
         layout.addWidget(group2)
 
         layout.addStretch()
         return page
 
-    # ---------- Раздел «Внешний вид» ----------
     def _build_appearance(self):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        title = QLabel("Внешний вид")
+        title = QLabel(self.browser.tr_("appearance"))
         title.setObjectName("SettingsTitle")
         layout.addWidget(title)
 
-        group = QGroupBox("Тема")
+        group = QGroupBox(self.browser.tr_("theme_group"))
         form = QFormLayout(group)
         self.theme_combo = QComboBox()
         for key, val in THEMES.items():
-            self.theme_combo.addItem(val["name"], key)
+            name = val["name_ru"] if self.browser.settings.get("language", "en") == "ru" else val["name"]
+            self.theme_combo.addItem(name, key)
         idx = self.theme_combo.findData(self.browser.current_theme)
         if idx >= 0:
             self.theme_combo.setCurrentIndex(idx)
-        form.addRow("Тема оформления:", self.theme_combo)
+        form.addRow(self.browser.tr_("theme_label"), self.theme_combo)
         layout.addWidget(group)
 
-        group2 = QGroupBox("Главная страница")
+        group2 = QGroupBox(self.browser.tr_("home_group"))
         form2 = QFormLayout(group2)
         self.clock_size_spin = QSpinBox()
         self.clock_size_spin.setRange(48, 200)
         self.clock_size_spin.setSingleStep(4)
         self.clock_size_spin.setValue(int(self.browser.settings.get("clock_size", 112)))
-        form2.addRow("Размер часов (px):", self.clock_size_spin)
+        form2.addRow(self.browser.tr_("clock_size_label"), self.clock_size_spin)
 
-        self.show_clock_check = QCheckBox("Показывать часы на главной")
+        self.show_clock_check = QCheckBox(self.browser.tr_("show_clock_check"))
         self.show_clock_check.setChecked(self.browser.settings.get("show_clock", True))
         form2.addRow("", self.show_clock_check)
 
@@ -571,78 +650,76 @@ class SettingsDialog(QDialog):
         self.bg_overlay_spin.setRange(0, 90)
         self.bg_overlay_spin.setSuffix(" %")
         self.bg_overlay_spin.setValue(int(self.browser.settings.get("bg_overlay", 45)))
-        form2.addRow("Затемнение фона:", self.bg_overlay_spin)
+        form2.addRow(self.browser.tr_("bg_overlay_label"), self.bg_overlay_spin)
         layout.addWidget(group2)
 
         layout.addStretch()
         return page
 
-    # ---------- Раздел «Поиск» ----------
     def _build_search(self):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        title = QLabel("Поиск")
+        title = QLabel(self.browser.tr_("search"))
         title.setObjectName("SettingsTitle")
         layout.addWidget(title)
 
-        group = QGroupBox("Поисковая система по умолчанию")
+        group = QGroupBox(self.browser.tr_("search_default_group"))
         form = QFormLayout(group)
         self.search_combo = QComboBox()
-        self.search_combo.addItem("Google", "https://google.com/search?q=")
-        self.search_combo.addItem("Яндекс", "https://ya.ru/search/?text=")
-        self.search_combo.addItem("Startpage (Приватный)", "https://startpage.com/sp/search?query=")
-        self.search_combo.addItem("DuckDuckGo (Приватный)", "https://duckduckgo.com/?q=")
-        self.search_combo.addItem("Bing", "https://www.bing.com/search?q=")
+        self.search_combo.addItem(self.browser.tr_("search_engine_google"), "https://google.com/search?q=")
+        self.search_combo.addItem(self.browser.tr_("search_engine_yandex"), "https://ya.ru/search/?text=")
+        self.search_combo.addItem(self.browser.tr_("search_engine_startpage"), "https://startpage.com/sp/search?query=")
+        self.search_combo.addItem(self.browser.tr_("search_engine_ddg"), "https://duckduckgo.com/?q=")
+        self.search_combo.addItem(self.browser.tr_("search_engine_bing"), "https://www.bing.com/search?q=")
         idx = self.search_combo.findData(self.browser.search_engine)
         if idx >= 0:
             self.search_combo.setCurrentIndex(idx)
-        form.addRow("Поисковик:", self.search_combo)
+        form.addRow(self.browser.tr_("search_label"), self.search_combo)
         layout.addWidget(group)
 
-        group2 = QGroupBox("Подсказки")
+        group2 = QGroupBox(self.browser.tr_("suggestions_group"))
         form2 = QFormLayout(group2)
-        self.suggest_enabled_check = QCheckBox("Показывать живые подсказки при вводе")
+        self.suggest_enabled_check = QCheckBox(self.browser.tr_("suggestions_enabled_check"))
         self.suggest_enabled_check.setChecked(self.browser.settings.get("suggest_enabled", True))
         form2.addRow("", self.suggest_enabled_check)
 
         self.suggest_delay_spin = QSpinBox()
         self.suggest_delay_spin.setRange(100, 1500)
         self.suggest_delay_spin.setSingleStep(50)
-        self.suggest_delay_spin.setSuffix(" мс")
+        self.suggest_delay_spin.setSuffix(" ms")
         self.suggest_delay_spin.setValue(int(self.browser.settings.get("suggest_delay", 250)))
-        form2.addRow("Задержка перед запросом:", self.suggest_delay_spin)
+        form2.addRow(self.browser.tr_("suggestions_delay_label"), self.suggest_delay_spin)
         layout.addWidget(group2)
 
         layout.addStretch()
         return page
 
-    # ---------- Раздел «Конфиденциальность» ----------
     def _build_privacy(self):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        title = QLabel("Конфиденциальность")
+        title = QLabel(self.browser.tr_("privacy"))
         title.setObjectName("SettingsTitle")
         layout.addWidget(title)
 
-        group = QGroupBox("Данные")
+        group = QGroupBox(self.browser.tr_("data_group"))
         v = QVBoxLayout(group)
-        clear_history_btn = QPushButton("Очистить историю")
-        clear_history_btn.clicked.connect(self._clear_history)
-        clear_cache_btn = QPushButton("Очистить кэш и куки")
-        clear_cache_btn.clicked.connect(self._clear_cache)
-        v.addWidget(clear_history_btn)
-        v.addWidget(clear_cache_btn)
+        self.clear_history_btn = QPushButton(self.browser.tr_("clear_history_btn"))
+        self.clear_history_btn.clicked.connect(self._clear_history)
+        self.clear_cache_btn = QPushButton(self.browser.tr_("clear_cache_btn"))
+        self.clear_cache_btn.clicked.connect(self._clear_cache)
+        v.addWidget(self.clear_history_btn)
+        v.addWidget(self.clear_cache_btn)
         layout.addWidget(group)
 
-        group2 = QGroupBox("Приватность")
+        group2 = QGroupBox(self.browser.tr_("privacy_group"))
         v2 = QVBoxLayout(group2)
-        self.dnt_check = QCheckBox("Отправлять запрос Do Not Track")
+        self.dnt_check = QCheckBox(self.browser.tr_("dnt_check"))
         self.dnt_check.setChecked(self.browser.settings.get("do_not_track", False))
         v2.addWidget(self.dnt_check)
         layout.addWidget(group2)
@@ -650,75 +727,67 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
-    # ---------- Раздел «О браузере» ----------
     def _build_about(self):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        title = QLabel("О браузере")
+        title = QLabel(self.browser.tr_("about"))
         title.setObjectName("SettingsTitle")
         layout.addWidget(title)
 
-        info = QLabel(
-            "<b>InNET</b> — лёгкий браузер на PySide6.<br><br>"
-            "Версия: <b>1.1.0</b><br>"
-            "Движок: QtWebEngine (Chromium)<br>"
-            "Темы: Dark / Light / Neon<br>"
-            "Функции: вкладки, история, избранное, живые подсказки, темы, фон на главной.<br><br>"
-            "<span style='opacity:0.6'>Сделано на Python + PySide6.</span>"
-        )
-        info.setWordWrap(True)
-        info.setObjectName("SettingsHint")
-        layout.addWidget(info)
+        self.about_label = QLabel(self.browser.tr_("about_text"))
+        self.about_label.setWordWrap(True)
+        self.about_label.setObjectName("SettingsHint")
+        layout.addWidget(self.about_label)
 
-        data_label = QLabel(f"Файл данных: <code>{os.path.abspath(DATA_FILE)}</code>")
-        data_label.setObjectName("SettingsHint")
-        data_label.setWordWrap(True)
-        layout.addWidget(data_label)
+        self.data_label = QLabel(f"{self.browser.tr_('data_file_label')} <code>{os.path.abspath(DATA_FILE)}</code>")
+        self.data_label.setObjectName("SettingsHint")
+        self.data_label.setWordWrap(True)
+        layout.addWidget(self.data_label)
 
         layout.addStretch()
         return page
 
-    # ---------- Переключение разделов ----------
     def _switch_section(self, row):
         if 0 <= row < self.stack.count():
             self.stack.setCurrentIndex(row)
 
-    # ---------- Действия ----------
     def _clear_history(self):
         self.browser.history_list.clear()
         self.browser.save_data()
-        QMessageBox.information(self, "InNET", "История очищена.")
+        QMessageBox.information(self, "InNET", self.browser.tr_("history_cleared"))
 
     def _clear_cache(self):
         self.browser.profile.cookieStore().deleteAllCookies()
         self.browser.profile.clearHttpCache()
-        QMessageBox.information(self, "InNET", "Куки и кэш очищены.")
+        QMessageBox.information(self, "InNET", self.browser.tr_("cache_cleared"))
 
     def _apply(self):
         b = self.browser
-        # Общие
+
+        new_lang = self.lang_combo.currentData()
+        lang_changed = new_lang != b.settings.get("language", "en")
+
+        b.settings["language"] = new_lang
         b.settings["start_page"] = self.start_page_combo.currentData()
         b.settings["history_limit"] = self.history_limit_spin.value()
-        # Внешний вид
         b.current_theme = self.theme_combo.currentData()
         b.settings["clock_size"] = self.clock_size_spin.value()
         b.settings["show_clock"] = self.show_clock_check.isChecked()
         b.settings["bg_overlay"] = self.bg_overlay_spin.value()
-        # Поиск
         b.search_engine = self.search_combo.currentData()
         b.settings["suggest_enabled"] = self.suggest_enabled_check.isChecked()
         b.settings["suggest_delay"] = self.suggest_delay_spin.value()
-        # Приватность
         b.settings["do_not_track"] = self.dnt_check.isChecked()
 
-        b.apply_theme(refresh_home=True)
-        b.save_data()
-
-        # Применяем задержку подсказок на лету
         b.suggest_timer.setInterval(int(b.settings["suggest_delay"]))
+        b.save_data()
+        b.apply_theme(refresh_home=True)
+
+        if lang_changed:
+            b.retranslate_ui()
 
     def _save_and_close(self):
         self._apply()
@@ -731,7 +800,6 @@ class SettingsDialog(QDialog):
 class InNETBrowser(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("InNET")
         self.resize(1600, 900)
 
         if os.path.exists(LOGO_FILE):
@@ -742,8 +810,8 @@ class InNETBrowser(QMainWindow):
         self.search_engine = "https://google.com/search?q="
         self.current_theme = "dark"
 
-        # Значения настроек по умолчанию
         self.settings = {
+            "language": "en",
             "start_page": "home",
             "history_limit": 150,
             "clock_size": 112,
@@ -778,14 +846,14 @@ class InNETBrowser(QMainWindow):
         self.tab_bar.currentChanged.connect(self.switch_tab)
         self.tab_bar.tabCloseRequested.connect(self.close_tab)
 
-        new_tab_btn = QPushButton("+")
-        new_tab_btn.setToolTip("Новая вкладка")
-        new_tab_btn.clicked.connect(lambda: self.add_new_tab())
+        self.new_tab_btn = QPushButton("+")
+        self.new_tab_btn.setObjectName("NavButton")
+        self.new_tab_btn.setFixedSize(30, 30)
+        self.new_tab_btn.clicked.connect(lambda: self.add_new_tab())
 
         tab_layout.addWidget(self.tab_bar)
-        tab_layout.addWidget(new_tab_btn)
+        tab_layout.addWidget(self.new_tab_btn)
         tab_layout.addStretch()
-
         main_layout.addWidget(tab_bar_container)
 
         # --- ЭТАЖ 2: Навигация ---
@@ -795,20 +863,28 @@ class InNETBrowser(QMainWindow):
         nav_layout.setContentsMargins(8, 6, 8, 6)
         nav_layout.setSpacing(6)
 
-        back_btn = QPushButton("←")
-        back_btn.clicked.connect(lambda: self.current_browser().back())
+        # Кнопки навигации — обычные текстовые символы, без эмодзи.
+        self.back_btn = QPushButton("\u2190")  # ←
+        self.back_btn.setObjectName("NavButton")
+        self.back_btn.setFixedSize(30, 30)
+        self.back_btn.clicked.connect(lambda: self.current_browser().back())
 
-        forward_btn = QPushButton("→")
-        forward_btn.clicked.connect(lambda: self.current_browser().forward())
+        self.forward_btn = QPushButton("\u2192")  # →
+        self.forward_btn.setObjectName("NavButton")
+        self.forward_btn.setFixedSize(30, 30)
+        self.forward_btn.clicked.connect(lambda: self.current_browser().forward())
 
-        reload_btn = QPushButton("↻")
-        reload_btn.clicked.connect(lambda: self.current_browser().reload())
+        self.reload_btn = QPushButton("\u21bb")  # ↻
+        self.reload_btn.setObjectName("NavButton")
+        self.reload_btn.setFixedSize(30, 30)
+        self.reload_btn.clicked.connect(lambda: self.current_browser().reload())
 
-        home_btn = QPushButton("⌂")
-        home_btn.clicked.connect(self.open_home)
+        self.home_btn = QPushButton("\u2302")  # ⌂
+        self.home_btn.setObjectName("NavButton")
+        self.home_btn.setFixedSize(30, 30)
+        self.home_btn.clicked.connect(self.open_home)
 
         self.url_bar = QLineEdit()
-        self.url_bar.setPlaceholderText("Введите адрес или вопрос для поиска...")
         self.url_bar.returnPressed.connect(self.navigate_to_url)
 
         self.completer_model = QStringListModel()
@@ -825,52 +901,90 @@ class InNETBrowser(QMainWindow):
         self.url_bar.textEdited.connect(self.on_text_edited)
         self.worker = None
 
-        favourite_btn = QPushButton("★")
-        favourite_btn.setFixedWidth(36)
-        favourite_btn.setToolTip("Избранное")
+        # ★ — избранное. Обычный текстовый символ.
+        self.favourite_btn = QPushButton("\u2605")  # ★
+        self.favourite_btn.setObjectName("FavButton")
+        self.favourite_btn.setFixedSize(32, 30)
         self.favourite_menu = QMenu(self)
         self.favourite_menu.aboutToShow.connect(self.update_favourite_menu)
-        favourite_btn.setMenu(self.favourite_menu)
+        self.favourite_btn.setMenu(self.favourite_menu)
 
-        menu_btn = QPushButton("⋮")
-        menu_btn.setFixedWidth(32)
-        menu = QMenu(self)
-        menu.addAction("Новая вкладка", lambda: self.add_new_tab())
-        menu.addSeparator()
-        menu.addAction("История", self.show_history)
-        menu.addAction("Настройки", self.open_settings)
-        menu.addSeparator()
-        menu.addAction("Удалить данные", self.clear_all_data)
-        menu_btn.setMenu(menu)
+        # ⋮ — меню. Обычный текстовый символ.
+        self.menu_btn = QPushButton("\u22ee")  # ⋮
+        self.menu_btn.setObjectName("MenuButton")
+        self.menu_btn.setFixedSize(32, 30)
+        self.main_menu = QMenu(self)
+        self.menu_btn.setMenu(self.main_menu)
 
-        nav_layout.addWidget(back_btn)
-        nav_layout.addWidget(forward_btn)
-        nav_layout.addWidget(reload_btn)
-        nav_layout.addWidget(home_btn)
+        nav_layout.addWidget(self.back_btn)
+        nav_layout.addWidget(self.forward_btn)
+        nav_layout.addWidget(self.reload_btn)
+        nav_layout.addWidget(self.home_btn)
         nav_layout.addWidget(self.url_bar)
-        nav_layout.addWidget(favourite_btn)
-        nav_layout.addWidget(menu_btn)
+        nav_layout.addWidget(self.favourite_btn)
+        nav_layout.addWidget(self.menu_btn)
         main_layout.addWidget(nav_panel)
 
-        # --- ЭТАЖ 3: Стек страниц ---
+        # --- ЭТАЖ 3: Страницы ---
         self.pages_stack = QStackedWidget()
         main_layout.addWidget(self.pages_stack)
 
         self.apply_theme(refresh_home=False)
+        self.retranslate_ui()
 
         if self.settings.get("start_page") == "blank":
             self.add_new_tab(url="about:blank")
         else:
             self.add_new_tab()
 
+    # ---------- Локализация ----------
+    def tr_(self, key):
+        lang = self.settings.get("language", "en")
+        return TRANSLATIONS.get(lang, TRANSLATIONS["en"]).get(key, key)
+
+    def retranslate_ui(self):
+        self.setWindowTitle(self.tr_("app_title"))
+        self.url_bar.setPlaceholderText(self.tr_("url_placeholder"))
+
+        self.back_btn.setToolTip(self.tr_("back"))
+        self.forward_btn.setToolTip(self.tr_("forward"))
+        self.reload_btn.setToolTip(self.tr_("reload"))
+        self.home_btn.setToolTip(self.tr_("open_home"))
+        self.new_tab_btn.setToolTip(self.tr_("new_tab"))
+        self.favourite_btn.setToolTip(self.tr_("favourites"))
+        self.menu_btn.setToolTip(self.tr_("menu"))
+
+        # Пересобираем главное меню
+        self.main_menu.clear()
+        self.main_menu.addAction(self.tr_("new_tab_menu"), lambda: self.add_new_tab())
+        self.main_menu.addSeparator()
+        self.main_menu.addAction(self.tr_("history_menu"), self.show_history)
+        self.main_menu.addAction(self.tr_("settings_menu"), self.open_settings)
+        self.main_menu.addSeparator()
+        self.main_menu.addAction(self.tr_("clear_data_menu"), self.clear_all_data)
+
+        # Обновляем заголовки вкладок «Главная» / «История»
+        for i in range(self.tab_bar.count()):
+            text = self.tab_bar.tabText(i)
+            # Вкладки, которые сейчас на главной/истории, обновим по URL
+            browser = self.pages_stack.widget(i)
+            if browser is None:
+                continue
+            url_str = browser.url().toString()
+            if url_str.startswith(("data:text/html", "file://")) or url_str.endswith(HOME_TMP_FILE):
+                if self.url_bar.text() == "innet://history":
+                    self.tab_bar.setTabText(i, self.tr_("history"))
+                else:
+                    self.tab_bar.setTabText(i, self.tr_("home"))
+
     # ---------- Избранное ----------
     def update_favourite_menu(self):
         self.favourite_menu.clear()
-        self.favourite_menu.addAction("★ Добавить эту страницу", self.add_favourite)
+        self.favourite_menu.addAction(self.tr_("add_bookmark"), self.add_favourite)
         self.favourite_menu.addSeparator()
 
         if not self.favourites:
-            empty_action = self.favourite_menu.addAction("Список пуст")
+            empty_action = self.favourite_menu.addAction(self.tr_("bookmarks_empty"))
             empty_action.setEnabled(False)
             return
 
@@ -902,7 +1016,6 @@ class InNETBrowser(QMainWindow):
                 raw_hist = data.get("history", [])
                 self.history_list = [h for h in raw_hist if isinstance(h, dict)]
 
-                # Подтягиваем дополнительные настройки
                 saved_settings = data.get("settings", {})
                 for key in self.settings:
                     if key in saved_settings:
@@ -966,8 +1079,20 @@ class InNETBrowser(QMainWindow):
             return "none"
         return f"url('{os.path.basename(BACKGROUND_FILE)}')"
 
+    def _localized_days_months(self):
+        lang = self.settings.get("language", "en")
+        if lang == "ru":
+            days = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"]
+            months = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"]
+        else:
+            days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+            months = ["January","February","March","April","May","June","July","August","September","October","November","December"]
+        # В JS массивы вставляем как JSON
+        return json.dumps(days, ensure_ascii=False), json.dumps(months, ensure_ascii=False)
+
     def get_home_html(self):
         t = THEMES.get(self.current_theme, THEMES["dark"])
+        lang = self.settings.get("language", "en")
 
         logo_html = ""
         if os.path.exists(LOGO_FILE):
@@ -990,11 +1115,14 @@ class InNETBrowser(QMainWindow):
 
         clock_size = int(self.settings.get("clock_size", 112))
         clock_visible = self.settings.get("show_clock", True)
+        days_json, months_json = self._localized_days_months()
 
         html = (
             HOME_HTML
+            .replace("{lang}", lang)
             .replace("{logo}", logo_html)
             .replace("{search_engine}", self.search_engine)
+            .replace("{placeholder}", self.tr_("url_placeholder"))
             .replace("{home_bg}", t["home_bg"])
             .replace("{home_text}", t["home_text"])
             .replace("{home_card}", t["home_card"])
@@ -1003,6 +1131,8 @@ class InNETBrowser(QMainWindow):
             .replace("{bg_image_css}", bg_css)
             .replace("{bg_overlay}", bg_overlay)
             .replace("{clock_size}", str(clock_size))
+            .replace("{days}", days_json)
+            .replace("{months}", months_json)
         )
 
         if not clock_visible:
@@ -1034,7 +1164,7 @@ class InNETBrowser(QMainWindow):
 
         self.pages_stack.addWidget(browser)
 
-        index = self.tab_bar.addTab("Новая вкладка")
+        index = self.tab_bar.addTab(self.tr_("new_tab"))
         self.tab_bar.setCurrentIndex(index)
 
         browser.urlChanged.connect(lambda qurl, b=browser: self.update_url_bar(qurl, b))
@@ -1067,10 +1197,10 @@ class InNETBrowser(QMainWindow):
         url_str = browser.url().toString()
         if index != -1:
             if url_str.startswith(("data:text/html", "file://")) or url_str.endswith(HOME_TMP_FILE):
-                self.tab_bar.setTabText(index, "История" if self.url_bar.text() == "innet://history" else "Главная")
+                self.tab_bar.setTabText(index, self.tr_("history") if self.url_bar.text() == "innet://history" else self.tr_("home"))
             else:
                 short_title = title[:18] + "..." if len(title) > 18 else title
-                self.tab_bar.setTabText(index, short_title or "Загрузка...")
+                self.tab_bar.setTabText(index, short_title or self.tr_("tab_loading"))
 
         if title and not url_str.startswith(("data:text/html", "file://")):
             if not self.history_list or self.history_list[-1]["url"] != url_str:
@@ -1118,6 +1248,7 @@ class InNETBrowser(QMainWindow):
     # ---------- История ----------
     def show_history(self):
         t = THEMES.get(self.current_theme, THEMES["dark"])
+        empty_text = self.tr_("history_empty")
         items_html = "".join(
             f'<div class="item">'
             f'<span class="time">{item["time"]}</span>'
@@ -1125,8 +1256,9 @@ class InNETBrowser(QMainWindow):
             f'<div class="url">{item["url"]}</div>'
             f'</div>'
             for item in reversed(self.history_list)
-        ) or "<p>История посещений пока пуста</p>"
+        ) or f"<p>{empty_text}</p>"
 
+        history_title = self.tr_("history_title")
         history_html = f"""
         <!DOCTYPE html>
         <html>
@@ -1143,7 +1275,7 @@ class InNETBrowser(QMainWindow):
         </style>
         </head>
         <body>
-            <h2>История посещений InNET</h2>
+            <h2>{history_title}</h2>
             {items_html}
         </body>
         </html>
@@ -1151,14 +1283,14 @@ class InNETBrowser(QMainWindow):
         self.add_new_tab()
         self.url_bar.setText("innet://history")
         self.current_browser().setHtml(history_html)
-        self.tab_bar.setTabText(self.tab_bar.currentIndex(), "История")
+        self.tab_bar.setTabText(self.tab_bar.currentIndex(), self.tr_("history"))
 
     def clear_all_data(self):
         self.profile.cookieStore().deleteAllCookies()
         self.profile.clearHttpCache()
         self.history_list.clear()
         self.save_data()
-        QMessageBox.information(self, "InNET", "Куки, кэш и история очищены!")
+        QMessageBox.information(self, "InNET", self.tr_("data_cleared"))
 
     # ---------- Настройки ----------
     def open_settings(self):
