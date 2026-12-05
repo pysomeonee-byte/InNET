@@ -2,6 +2,8 @@ import sys
 import os
 import json
 import base64
+import ssl
+import traceback
 import urllib.request
 import urllib.parse
 from datetime import datetime
@@ -18,15 +20,24 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineSettings
 
 
+# =====================================================================
+# ГЛОБАЛЬНЫЙ ЛОГ ОШИБОК (видно в windowed-сборке через innet_error.log)
+# =====================================================================
+def _excepthook(exc_type, exc_value, exc_tb):
+    try:
+        with open("innet_error.log", "a", encoding="utf-8") as f:
+            f.write("=" * 60 + "\n")
+            traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
+    except Exception:
+        pass
+    sys.__excepthook__(exc_type, exc_value, exc_tb)
+
+sys.excepthook = _excepthook
 
 
-
-
-
-
-
-
-
+# =====================================================================
+# ПУТИ К ФАЙЛАМ (работают и в исходниках, и в собранном exe)
+# =====================================================================
 if getattr(sys, "frozen", False):
     BASE_DIR = os.path.dirname(sys.executable)
 else:
@@ -39,7 +50,7 @@ HOME_TMP_FILE = os.path.join(BASE_DIR, "_innet_home.html")
 
 
 # =====================================================================
-# 1. ЛОКАЛИЗАЦИЯ
+# ЛОКАЛИЗАЦИЯ
 # =====================================================================
 TRANSLATIONS = {
     "en": {
@@ -101,7 +112,7 @@ TRANSLATIONS = {
         "save": "Save",
         "cancel": "Cancel",
         "apply": "Apply",
-        "about_text": "<b>InNET</b> — a lightweight browser built with PySide6.<br><br>Version: <b>1.1.0</b><br>Engine: QtWebEngine (Chromium)<br>Themes: Dark / Light / Neon<br>Features: tabs, history, bookmarks, live suggestions, themes, home background.<br><br><span style='opacity:0.6'>Made with Python + PySide6.</span>",
+        "about_text": "<b>InNET</b> — a lightweight browser built with PySide6.<br><br>Version: <b>0.5</b><br>Engine: QtWebEngine (Chromium)<br>Themes: Dark / Light / Neon<br>Features: tabs, history, bookmarks, live suggestions, themes, home background.<br><br><span style='opacity:0.6'>Made with Python + PySide6.</span>",
         "data_file_label": "Data file:",
         "history_empty": "History is empty",
         "history_title": "InNET Browsing History",
@@ -170,7 +181,7 @@ TRANSLATIONS = {
         "save": "Сохранить",
         "cancel": "Отмена",
         "apply": "Применить",
-        "about_text": "<b>InNET</b> — лёгкий браузер на PySide6.<br><br>Версия: <b>1.1.0</b><br>Движок: QtWebEngine (Chromium)<br>Темы: Dark / Light / Neon<br>Функции: вкладки, история, избранное, живые подсказки, темы, фон на главной.<br><br><span style='opacity:0.6'>Сделано на Python + PySide6.</span>",
+        "about_text": "<b>InNET</b> — лёгкий браузер на PySide6.<br><br>Версия: <b>0.5</b><br>Движок: QtWebEngine (Chromium)<br>Темы: Dark / Light / Neon<br>Функции: вкладки, история, избранное, живые подсказки, темы, фон на главной.<br><br><span style='opacity:0.6'>Сделано на Python + PySide6.</span>",
         "data_file_label": "Файл данных:",
         "history_empty": "История пуста",
         "history_title": "История посещений InNET",
@@ -370,7 +381,7 @@ THEMES = {
 
 
 # =====================================================================
-# 2. HTML ГЛАВНОЙ (плейсхолдеры, в т.ч. язык)
+# HTML ГЛАВНОЙ СТРАНИЦЫ
 # =====================================================================
 HOME_HTML = """
 <!DOCTYPE html>
@@ -423,22 +434,49 @@ HOME_HTML = """
         }
         input:focus { border-color: {accent}; }
         input::placeholder { color: {home_text}; opacity: 0.4; }
-        .tiles { margin-top: 48px; display: flex; gap: 24px; }
+        .tiles {
+            margin-top: 48px;
+            display: flex;
+            gap: 28px;
+        }
         .tile {
-            display: flex; flex-direction: column; align-items: center;
-            text-decoration: none; color: {home_text}; width: 84px; transition: transform 0.15s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-decoration: none;
+            color: {home_text};
+            width: 100px;
+            transition: transform 0.15s;
         }
-        .tile:hover { transform: translateY(-2px); }
+        .tile:hover {
+            transform: translateY(-2px);
+        }
         .tile-icon {
-            width: 64px; height: 64px; background-color: {home_card};
-            border: 1px solid {home_border}; border-radius: 2px;
-            display: flex; align-items: center; justify-content: center; margin-bottom: 8px;
+            width: 80px;
+            height: 80px;
+            background-color: {home_card};
+            border: 1px solid {home_border};
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
         }
-        .tile:hover .tile-icon { border-color: {accent}; }
-        .tile-icon img { width: 32px; height: 32px; border-radius: 0px; }
+        .tile:hover .tile-icon {
+            border-color: {accent};
+        }
+        .tile-icon img {
+            width: 40px;
+            height: 40px;
+            border-radius: 0px;
+        }
         .tile span {
-            font-size: 12px; text-align: center; white-space: nowrap;
-            overflow: hidden; text-overflow: ellipsis; width: 100%;
+            font-size: 13px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
             text-shadow: 0 1px 4px rgba(0,0,0,0.4);
         }
     </style>
@@ -456,7 +494,31 @@ HOME_HTML = """
         <div class="search-box">
             <input id="searchInput" type="text" placeholder="{placeholder}" autofocus>
         </div>
-        
+        <div class="tiles">
+            <a class="tile" href="https://google.com">
+                <div class="tile-icon">
+                    <img src="https://www.google.com/favicon.ico" alt="Google">
+                </div>
+                <span>Google</span>
+            </a>
+            <a class="tile" href="https://youtube.com">
+                <div class="tile-icon">
+                    <img src="https://www.youtube.com/s/desktop/f7b5e8d4/img/favicon_32.png" alt="YouTube">
+                </div>
+                <span>YouTube</span>
+            </a>
+            <a class="tile" href="https://wikipedia.org">
+                <div class="tile-icon">
+                    <img src="https://www.wikipedia.org/static/favicon/wikipedia.ico" alt="Wikipedia">
+                </div>
+                <span>Wikipedia</span>
+            </a>
+            <a class="tile" href="https://reddit.com">
+                <div class="tile-icon">
+                    <img src="https://www.redditstatic.com/desktop2x/img/favicon/favicon-32x32.png" alt="Reddit">
+                </div>
+                <span>Reddit</span>
+            </a>
         </div>
     </div>
     <script>
@@ -486,7 +548,7 @@ HOME_HTML = """
 
 
 # =====================================================================
-# 3. ПОТОК ПОДСКАЗОК
+# ПОТОК ПОДСКАЗОК (безопасный: ловит BaseException, пишет в лог)
 # =====================================================================
 class SuggestWorker(QThread):
     results_ready = Signal(list)
@@ -500,15 +562,22 @@ class SuggestWorker(QThread):
             encoded = urllib.parse.quote(self.query)
             url = f"https://suggestqueries.google.com/complete/search?client=firefox&q={encoded}"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=2) as response:
+            ctx = ssl._create_unverified_context()
+            with urllib.request.urlopen(req, timeout=2, context=ctx) as response:
                 data = json.loads(response.read().decode("utf-8"))
                 self.results_ready.emit(data[1][:6])
-        except Exception:
+        except BaseException:
+            try:
+                with open(os.path.join(BASE_DIR, "innet_error.log"), "a", encoding="utf-8") as f:
+                    f.write("[SuggestWorker] exception:\n")
+                    traceback.print_exc(file=f)
+            except Exception:
+                pass
             self.results_ready.emit([])
 
 
 # =====================================================================
-# 4. ДИАЛОГ НАСТРОЕК
+# ДИАЛОГ НАСТРОЕК
 # =====================================================================
 class SettingsDialog(QDialog):
     SECTIONS = [
@@ -575,7 +644,6 @@ class SettingsDialog(QDialog):
         title.setObjectName("SettingsTitle")
         layout.addWidget(title)
 
-        # Язык
         lang_group = QGroupBox(self.browser.tr_("language_group"))
         lang_form = QFormLayout(lang_group)
         self.lang_combo = QComboBox()
@@ -587,7 +655,6 @@ class SettingsDialog(QDialog):
         lang_form.addRow(self.browser.tr_("language_label"), self.lang_combo)
         layout.addWidget(lang_group)
 
-        # Запуск
         group = QGroupBox(self.browser.tr_("startup_group"))
         form = QFormLayout(group)
         self.start_page_combo = QComboBox()
@@ -599,7 +666,6 @@ class SettingsDialog(QDialog):
         form.addRow(self.browser.tr_("start_page_label"), self.start_page_combo)
         layout.addWidget(group)
 
-        # История
         group2 = QGroupBox(self.browser.tr_("history_group"))
         form2 = QFormLayout(group2)
         self.history_limit_spin = QSpinBox()
@@ -795,7 +861,7 @@ class SettingsDialog(QDialog):
 
 
 # =====================================================================
-# 5. ГЛАВНОЕ ОКНО
+# ГЛАВНОЕ ОКНО
 # =====================================================================
 class InNETBrowser(QMainWindow):
     def __init__(self):
@@ -863,23 +929,22 @@ class InNETBrowser(QMainWindow):
         nav_layout.setContentsMargins(8, 6, 8, 6)
         nav_layout.setSpacing(6)
 
-        # Кнопки навигации — обычные текстовые символы, без эмодзи.
-        self.back_btn = QPushButton("\u2190")  # ←
+        self.back_btn = QPushButton("\u2190")
         self.back_btn.setObjectName("NavButton")
         self.back_btn.setFixedSize(30, 30)
         self.back_btn.clicked.connect(lambda: self.current_browser().back())
 
-        self.forward_btn = QPushButton("\u2192")  # →
+        self.forward_btn = QPushButton("\u2192")
         self.forward_btn.setObjectName("NavButton")
         self.forward_btn.setFixedSize(30, 30)
         self.forward_btn.clicked.connect(lambda: self.current_browser().forward())
 
-        self.reload_btn = QPushButton("\u21bb")  # ↻
+        self.reload_btn = QPushButton("\u21bb")
         self.reload_btn.setObjectName("NavButton")
         self.reload_btn.setFixedSize(30, 30)
         self.reload_btn.clicked.connect(lambda: self.current_browser().reload())
 
-        self.home_btn = QPushButton("\u2302")  # ⌂
+        self.home_btn = QPushButton("\u2302")
         self.home_btn.setObjectName("NavButton")
         self.home_btn.setFixedSize(30, 30)
         self.home_btn.clicked.connect(self.open_home)
@@ -899,18 +964,16 @@ class InNETBrowser(QMainWindow):
         self.suggest_timer.setInterval(int(self.settings.get("suggest_delay", 250)))
         self.suggest_timer.timeout.connect(self.fetch_suggestions)
         self.url_bar.textEdited.connect(self.on_text_edited)
-        self.worker = None
+        self.workers = []
 
-        # ★ — избранное. Обычный текстовый символ.
-        self.favourite_btn = QPushButton("\u2605")  # ★
+        self.favourite_btn = QPushButton("\u2605")
         self.favourite_btn.setObjectName("FavButton")
         self.favourite_btn.setFixedSize(32, 30)
         self.favourite_menu = QMenu(self)
         self.favourite_menu.aboutToShow.connect(self.update_favourite_menu)
         self.favourite_btn.setMenu(self.favourite_menu)
 
-        # ⋮ — меню. Обычный текстовый символ.
-        self.menu_btn = QPushButton("\u22ee")  # ⋮
+        self.menu_btn = QPushButton("\u22ee")
         self.menu_btn.setObjectName("MenuButton")
         self.menu_btn.setFixedSize(32, 30)
         self.main_menu = QMenu(self)
@@ -954,7 +1017,6 @@ class InNETBrowser(QMainWindow):
         self.favourite_btn.setToolTip(self.tr_("favourites"))
         self.menu_btn.setToolTip(self.tr_("menu"))
 
-        # Пересобираем главное меню
         self.main_menu.clear()
         self.main_menu.addAction(self.tr_("new_tab_menu"), lambda: self.add_new_tab())
         self.main_menu.addSeparator()
@@ -963,15 +1025,12 @@ class InNETBrowser(QMainWindow):
         self.main_menu.addSeparator()
         self.main_menu.addAction(self.tr_("clear_data_menu"), self.clear_all_data)
 
-        # Обновляем заголовки вкладок «Главная» / «История»
         for i in range(self.tab_bar.count()):
-            text = self.tab_bar.tabText(i)
-            # Вкладки, которые сейчас на главной/истории, обновим по URL
             browser = self.pages_stack.widget(i)
             if browser is None:
                 continue
             url_str = browser.url().toString()
-            if url_str.startswith(("data:text/html", "file://")) or url_str.endswith(HOME_TMP_FILE):
+            if url_str.startswith(("data:text/html", "file://")) or url_str.endswith(os.path.basename(HOME_TMP_FILE)):
                 if self.url_bar.text() == "innet://history":
                     self.tab_bar.setTabText(i, self.tr_("history"))
                 else:
@@ -1056,10 +1115,17 @@ class InNETBrowser(QMainWindow):
 
     def fetch_suggestions(self):
         query = self.url_bar.text().strip()
-        if query:
-            self.worker = SuggestWorker(query)
-            self.worker.results_ready.connect(self.update_suggestions)
-            self.worker.start()
+        if not query:
+            return
+        w = SuggestWorker(query)
+        w.results_ready.connect(self.update_suggestions)
+        w.finished.connect(lambda: self._cleanup_worker(w))
+        self.workers.append(w)
+        w.start()
+
+    def _cleanup_worker(self, w):
+        if w in self.workers:
+            self.workers.remove(w)
 
     def update_suggestions(self, suggestions):
         self.completer_model.setStringList(suggestions)
@@ -1087,7 +1153,6 @@ class InNETBrowser(QMainWindow):
         else:
             days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
             months = ["January","February","March","April","May","June","July","August","September","October","November","December"]
-        # В JS массивы вставляем как JSON
         return json.dumps(days, ensure_ascii=False), json.dumps(months, ensure_ascii=False)
 
     def get_home_html(self):
@@ -1196,7 +1261,7 @@ class InNETBrowser(QMainWindow):
         index = self.pages_stack.indexOf(browser)
         url_str = browser.url().toString()
         if index != -1:
-            if url_str.startswith(("data:text/html", "file://")) or url_str.endswith(HOME_TMP_FILE):
+            if url_str.startswith(("data:text/html", "file://")) or url_str.endswith(os.path.basename(HOME_TMP_FILE)):
                 self.tab_bar.setTabText(index, self.tr_("history") if self.url_bar.text() == "innet://history" else self.tr_("home"))
             else:
                 short_title = title[:18] + "..." if len(title) > 18 else title
